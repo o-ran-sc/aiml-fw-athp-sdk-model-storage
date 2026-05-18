@@ -118,10 +118,18 @@ class Test_model_metrics_sdk():
     @patch('modelmetricsdk.model_metrics_sdk.config.load_incluster_config')
     @patch('modelmetricsdk.model_metrics_sdk.client.CoreV1Api', return_value= pwd_helper())
     @patch('modelmetricsdk.model_metrics_sdk.boto3.client', return_value = bucket_helper())
-    @patch('pkg_resources.resource_filename', return_value=mock_resource_filename)
+    @patch('modelmetricsdk.singleton_manager.files')
     @patch('modelmetricsdk.singleton_manager.logging.handlers.RotatingFileHandler', return_value = logging.handlers.RotatingFileHandler('test_modelmetricsdk.log',
                     maxBytes=10485760, backupCount=20, encoding='utf-8'))
     def setup_method(self, mock1, mock2, mock3, mock4, mock5, mock6):
+        # mock3 stands in for importlib.resources.files() inside
+        # modelmetricsdk.singleton_manager; rig the joinpath().open()
+        # chain so the SDK reads the test config fixture instead of the
+        # package-bundled one. (mock1 is pytest's method arg, mock2 is
+        # the RotatingFileHandler patch.)
+        mock3.return_value.joinpath.return_value.open.side_effect = (
+            lambda **kw: open(mock_resource_filename, **kw)
+        )
         self.obj = ModelMetricsSdk()
         self.modelname = "mymodel"
         self.modelversion = "v1.0.0"
@@ -259,7 +267,7 @@ class Test_export_model:
     @patch('modelmetricsdk.model_metrics_sdk.config.load_incluster_config')
     @patch('modelmetricsdk.model_metrics_sdk.client.CoreV1Api', return_value=pwd_helper())
     @patch('modelmetricsdk.model_metrics_sdk.boto3.client', return_value=bucket_helper())
-    @patch('pkg_resources.resource_filename', return_value="dummy_resource")
+    @patch('modelmetricsdk.singleton_manager.files')
     @patch(
         'modelmetricsdk.singleton_manager.logging.handlers.RotatingFileHandler',
         return_value=logging.handlers.RotatingFileHandler(
@@ -267,6 +275,14 @@ class Test_export_model:
         )
     )
     def setup_method(self, mock1, mock2, mock3, mock4, mock5, mock6):
+        # mock3 stands in for importlib.resources.files() inside
+        # modelmetricsdk.singleton_manager; rig the joinpath().open()
+        # chain so the SDK reads the test config fixture instead of the
+        # package-bundled one. (mock1 is pytest's method arg, mock2 is
+        # the RotatingFileHandler patch.)
+        mock3.return_value.joinpath.return_value.open.side_effect = (
+            lambda **kw: open(mock_resource_filename, **kw)
+        )
         # Import here so the test module-level patches above are in effect
         from modelmetricsdk.model_metrics_sdk import ModelMetricsSdk
         self.obj = ModelMetricsSdk()
